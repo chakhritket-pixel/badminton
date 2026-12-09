@@ -11,6 +11,19 @@ async function seed() {
   try {
     await client.query("BEGIN");
 
+    const preview = process.env.COURTBOOK_PREVIEW === "1";
+    if (preview) {
+      await client.query("SELECT pg_advisory_xact_lock(821401)");
+      const seeded = await client.query(
+        "SELECT 1 FROM venues WHERE slug = $1",
+        ["smash-arena-rama9"],
+      );
+      if (seeded.rowCount) {
+        await client.query("COMMIT");
+        return;
+      }
+    }
+
     const demoPasswordHash = await bcrypt.hash("Demo1234!", 10);
 
     // 1. Seed Users (Admin, Owner, Staff, 2 Players)
@@ -533,7 +546,18 @@ async function seed() {
        ON CONFLICT (holiday_date) DO NOTHING`
     );
 
+    if (preview) {
+      await client.query(
+        "UPDATE users SET is_active = FALSE WHERE id = ANY($1::uuid[])",
+        [[adminId, ownerId, staffId]],
+      );
+    }
+
     await client.query("COMMIT");
+    if (preview) {
+      console.log("CourtBook preview data initialized.");
+      return;
+    }
     console.log("Seed completed successfully!");
     console.log("Demo accounts (Password: Demo1234!):");
     console.log("  Player: player@badminton.th");

@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { z } from "zod";
 import { query } from "@/db";
 import { requireAuth } from "@/modules/auth/rbac";
-import { createHoldBooking } from "@/modules/booking/booking.service";
+import { createHoldBooking, expireStaleHolds } from "@/modules/booking/booking.service";
 import { handleApiError } from "@/shared/http";
 
 const createBookingSchema = z.object({
@@ -255,6 +255,7 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth();
     const body = createBookingSchema.parse(await req.json());
 
+    if (process.env.COURTBOOK_PREVIEW === "1") await expireStaleHolds();
     const result = await createHoldBooking({
       playerId: user.userId,
       venueId: body.venueId,
