@@ -16,9 +16,11 @@ export async function sendNotification(params: {
   payload: Record<string, unknown>;
 }): Promise<void> {
   const mode =
-    params.channel === "LINE_OA"
-      ? process.env.LINE_MODE ?? "MOCK"
-      : process.env.EMAIL_MODE ?? "MOCK";
+    process.env.COURTBOOK_PREVIEW === "1"
+      ? "MOCK"
+      : params.channel === "LINE_OA"
+        ? process.env.LINE_MODE ?? "MOCK"
+        : process.env.EMAIL_MODE ?? "MOCK";
 
   try {
     if (mode === "MOCK") {

@@ -5,6 +5,9 @@ import {
   type QueryResult,
   type QueryResultRow,
 } from "pg";
+import { getSessionUser } from "@/modules/auth/session";
+import { AppError } from "@/shared/errors";
+import { previewSchema } from "./preview-schema";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -93,15 +96,33 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[]
 ): Promise<QueryResult<T>> {
+  if (process.env.COURTBOOK_PREVIEW === "1") {
+    return withTransaction(client => client.query<T>(text, params));
+  }
+  if (process.env.COURTBOOK_PREVIEW === "1") {
+    return withTransaction(client => client.query<T>(text, params));
+  }
   return getPool().query<T>(text, params);
 }
 
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
+  const preview = process.env.COURTBOOK_PREVIEW === "1";
+  const previewId = preview ? (await getSessionUser())?.previewId : undefined;
   const client = await getPool().connect();
   try {
-    await client.query("BEGIN");
+    await client.query(preview && !previewId ? "BEGIN READ ONLY" : "BEGIN");
+    if (previewId) {
+      const active = await client.query(
+        `SELECT set_config('search_path', $2, TRUE)
+         FROM public.courtbook_preview_workspaces
+         WHERE id = $1 AND expires_at > NOW()
+         FOR KEY SHARE`,
+        [previewId, `${previewSchema(previewId)}, public`],
+      );
+      if (!active.rowCount) throw new AppError("PREVIEW_EXPIRED", "เซสชันทดลองหมดอายุแล้ว กรุณาเริ่มใหม่", 401);
+    }
     const result = await fn(client);
     await client.query("COMMIT");
     return result;

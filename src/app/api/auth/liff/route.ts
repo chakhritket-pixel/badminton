@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { query } from "@/db";
-import { setSessionCookie, type GlobalRole } from "@/modules/auth/session";
+import { getSessionUser, setSessionCookie, type GlobalRole } from "@/modules/auth/session";
 import { AppError } from "@/shared/errors";
 import { handleApiError } from "@/shared/http";
 
@@ -16,6 +16,9 @@ const liffSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   try {
+    if (process.env.COURTBOOK_PREVIEW === "1" && !await getSessionUser()) {
+      throw new AppError("PREVIEW_SESSION_REQUIRED", "เริ่มโหมดทดลองก่อนใช้ฟีเจอร์นี้", 401);
+    }
     const body = liffSchema.parse(await req.json());
     const mode = process.env.LINE_MODE ?? "MOCK";
 

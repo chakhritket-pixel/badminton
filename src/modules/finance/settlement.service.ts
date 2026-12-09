@@ -110,7 +110,8 @@ export async function runDailySettlement(): Promise<SettlementRunSummary> {
 
       await client.query(
         `UPDATE payout_batches
-         SET status = $1, gateway_transfer_id = $2, paid_at = CASE WHEN $1 = 'PAID' THEN NOW() ELSE NULL END
+         SET status = $1::payout_status, gateway_transfer_id = $2,
+             paid_at = CASE WHEN $1::payout_status = 'PAID' THEN NOW() ELSE NULL END
          WHERE id = $3`,
         [transfer.status, transfer.gatewayTransferId, batchId]
       );

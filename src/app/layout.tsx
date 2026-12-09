@@ -33,7 +33,7 @@ export default function RootLayout({
     <html lang="th" className={`${notoSansThai.variable} ${inter.variable}`}>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ToastProvider>
-          <Navbar />
+          <Navbar preview={process.env.COURTBOOK_PREVIEW === "1"} />
           <main className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 md:pb-10">
             {children}
           </main>

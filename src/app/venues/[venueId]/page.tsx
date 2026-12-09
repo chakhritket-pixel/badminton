@@ -9,7 +9,7 @@ export default async function VenueDetailPage({
   const { venueId } = await params;
   return (
     <div className="space-y-8">
-      <BookingMatrixClient venueId={venueId} />
+      <BookingMatrixClient venueId={venueId} preview={process.env.COURTBOOK_PREVIEW === "1"} />
       <VenueReviewsSection venueId={venueId} />
     </div>
   );

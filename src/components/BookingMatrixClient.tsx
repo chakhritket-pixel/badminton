@@ -271,7 +271,7 @@ function matchesTimeOfDay(startTime: string, filter: TimeOfDayFilter): boolean {
   return hour >= 17;
 }
 
-export function BookingMatrixClient({ venueId }: { venueId: string }) {
+export function BookingMatrixClient({ venueId, preview = false }: { venueId: string; preview?: boolean }) {
   const router = useRouter();
   const dateInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -415,7 +415,7 @@ export function BookingMatrixClient({ venueId }: { venueId: string }) {
   }, [dateStr, loadMatrix]);
 
   function triggerAuthRecovery(reason = AUTH_REQUIRED_REASON) {
-    setAuthNotice(reason);
+    setAuthNotice(preview ? null : reason);
     setPendingCheckoutOpen(true);
     setCheckoutDialogOpen(false);
     window.dispatchEvent(
@@ -1820,9 +1820,11 @@ export function BookingMatrixClient({ venueId }: { venueId: string }) {
                 <span>ชำระเงิน ({checkout.bookingCode})</span>
               </DialogTitle>
               <DialogDescription>
-                {isCheckoutCreditCard
-                  ? "ยืนยันการชำระเงินด้วยบัตรเครดิต/เดบิตเพื่อออกใบจองคอร์ทของคุณ"
-                  : "สแกน PromptPay QR Code เพื่อยืนยันการจองคอร์ทของคุณ"}
+                {checkout.payment.isMock
+                  ? "นี่คือการชำระเงินจำลอง กดปุ่มด้านล่างเพื่อยืนยันการจอง"
+                  : isCheckoutCreditCard
+                    ? "ยืนยันการชำระเงินด้วยบัตรเครดิต/เดบิตเพื่อออกใบจองคอร์ทของคุณ"
+                    : "สแกน PromptPay QR Code เพื่อยืนยันการจองคอร์ทของคุณ"}
               </DialogDescription>
             </DialogHeader>
 
@@ -1925,9 +1927,7 @@ export function BookingMatrixClient({ venueId }: { venueId: string }) {
                     <>
                       <CheckCircle2 />
                       <span>
-                        {isCheckoutCreditCard
-                          ? "ยืนยันชำระด้วยบัตรเครดิตสำเร็จ (Sandbox)"
-                          : "จำลอง Webhook จ่ายเงินสำเร็จ (Sandbox)"}
+                        ยืนยันการจ่ายเงินจำลอง
                       </span>
                     </>
                   )}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { query } from "@/db";
-import { setSessionCookie, type GlobalRole } from "@/modules/auth/session";
+import { getSessionUser, setSessionCookie, type GlobalRole } from "@/modules/auth/session";
 import { AppError, isPgUniqueViolation } from "@/shared/errors";
 import { handleApiError } from "@/shared/http";
 
@@ -28,6 +28,9 @@ const registerSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (process.env.COURTBOOK_PREVIEW === "1" && !await getSessionUser()) {
+      throw new AppError("PREVIEW_SESSION_REQUIRED", "เริ่มโหมดทดลองก่อนใช้ฟีเจอร์นี้", 401);
+    }
     const body = registerSchema.parse(await req.json());
     const normalizedEmail = body.email.toLowerCase();
     const normalizedPhone = body.phone ? body.phone.replace(/[\s-]/g, "") : null;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { query } from "@/db";
-import { setSessionCookie, type GlobalRole } from "@/modules/auth/session";
+import { getSessionUser, setSessionCookie, type GlobalRole } from "@/modules/auth/session";
 import { verifyTotpCode } from "@/modules/auth/totp";
 import { decryptSensitive } from "@/modules/auth/crypto";
 import { AppError } from "@/shared/errors";
@@ -16,6 +16,9 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (process.env.COURTBOOK_PREVIEW === "1" && !await getSessionUser()) {
+      throw new AppError("PREVIEW_SESSION_REQUIRED", "เริ่มโหมดทดลองก่อนใช้ฟีเจอร์นี้", 401);
+    }
     const body = loginSchema.parse(await req.json());
     const res = await query<{
       id: string;

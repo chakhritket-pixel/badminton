@@ -27,6 +27,9 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { emitToast } from "@/components/ui/toast";
+import { previewRoles, type PreviewRole } from "@/modules/preview/roles";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -103,10 +106,13 @@ function getRoleLabel(auth: AuthMeResponse): string {
   return "เจ้าของสนาม";
 }
 
-export function Navbar() {
+export function Navbar({ preview = false }: { preview?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const headerRef = useRef<HTMLElement>(null);
+  const previewStarting = useRef(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewSelection, setPreviewSelection] = useState<PreviewRole | null>(null);
 
   const [auth, setAuth] = useState<AuthMeResponse>({
     user: null,
@@ -139,8 +145,51 @@ export function Navbar() {
     }
   }, []);
 
+  const startPreview = useCallback(async (role: PreviewRole, navigate: boolean) => {
+    if (previewStarting.current) return;
+    previewStarting.current = true;
+    setPreviewLoading(true);
+    try {
+      const response = await fetch("/api/preview/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        emitToast({
+          variant: "destructive",
+          title: data?.error?.message ?? "เปิดโหมดทดลองไม่ได้ กรุณาลองอีกครั้ง",
+        });
+        return;
+      }
+
+      setOpenMenu(null);
+      setMobileOpen(false);
+      setPreviewSelection(null);
+      const destination = previewRoles[role].href;
+      if (navigate && pathname !== destination) {
+        window.location.assign(destination);
+        return;
+      }
+      await refreshMe();
+      window.dispatchEvent(new Event("courtbook:auth-changed"));
+      if (navigate) router.refresh();
+    } catch {
+      emitToast({ variant: "destructive", title: "เชื่อมต่อไม่ได้ ลองกดเริ่มทดลองอีกครั้ง" });
+    } finally {
+      previewStarting.current = false;
+      setPreviewLoading(false);
+    }
+  }, [pathname, refreshMe, router]);
+
   const openAuthModal = useCallback(
     (tab: "login" | "register", reason?: string | null) => {
+      if (preview) {
+        const role = pathname.startsWith("/admin") ? "admin" : pathname.startsWith("/owner") ? "owner" : "player";
+        void startPreview(role, false);
+        return;
+      }
       setOpenMenu(null);
       setMobileOpen(false);
       setAuthTab(tab);
@@ -148,7 +197,7 @@ export function Navbar() {
       setError(null);
       setShowLogin(true);
     },
-    []
+    [pathname, preview, startPreview]
   );
 
   function handleDialogOpenChange(nextOpen: boolean) {
@@ -288,6 +337,9 @@ export function Navbar() {
   const userInitial =
     auth.user?.displayName?.trim().charAt(0).toUpperCase() || "U";
   const userRoleLabel = getRoleLabel(auth);
+  const previewRole = (Object.keys(previewRoles) as PreviewRole[])
+    .find(role => previewRoles[role].email === auth.user?.email);
+  const selectedPreviewRole = previewSelection ?? previewRole ?? "player";
 
   return (
     <>
@@ -428,7 +480,7 @@ export function Navbar() {
 
             {/* Unified Auth / Account Control: Single Login CTA when signed out, Account Menu when signed in */}
             {!auth.user ? (
-              <Button onClick={() => openAuthModal("login")}>
+              preview ? null : <Button onClick={() => openAuthModal("login")}>
                 <LogIn className="size-4" />
                 <span>เข้าสู่ระบบ</span>
               </Button>
@@ -523,7 +575,7 @@ export function Navbar() {
                     </div>
 
                     {/* Quick Demo Role Switcher */}
-                    <div className="space-y-1 py-2">
+                    {!preview && <div className="space-y-1 py-2">
                       <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">
                         สลับบัญชีทดสอบด่วน
                       </p>
@@ -555,7 +607,7 @@ export function Navbar() {
                           </button>
                         );
                       })}
-                    </div>
+                    </div>}
 
                     {/* Sign out */}
                     <div className="border-t border-border pt-2">
@@ -651,7 +703,7 @@ export function Navbar() {
                   onClick={() => openAuthModal("login")}
                 >
                   <LogIn className="size-4" />
-                  <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
+                  <span>{preview ? "ทดลองจอง" : "เข้าสู่ระบบ / สมัครสมาชิก"}</span>
                 </Button>
               )}
 
@@ -727,7 +779,7 @@ export function Navbar() {
                   </Link>
                 </div>
 
-                {auth.user && (
+                {!preview && auth.user && (
                   <div className="space-y-2 pt-2">
                     <p className="text-xs font-medium text-muted-foreground">
                       สลับบัญชีทดสอบด่วน
@@ -757,6 +809,44 @@ export function Navbar() {
           </div>
         )}
       </header>
+
+      {preview && (
+        <section aria-label="โหมดทดลอง" className="border-b border-border bg-card">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {previewRole ? `กำลังทดลองเป็น${previewRoles[previewRole].label}` : "โหมดทดลอง CourtBook"}
+              </p>
+              <p className="text-xs text-muted-foreground">ใช้ข้อมูลตัวอย่างเท่านั้น · จ่ายเงินจำลอง</p>
+            </div>
+            <form
+              className="flex w-full items-center gap-2 sm:w-auto"
+              onSubmit={event => {
+                event.preventDefault();
+                void startPreview(selectedPreviewRole, true);
+              }}
+            >
+              <label htmlFor="courtbook-preview-role" className="sr-only">เลือกบทบาททดลอง</label>
+              <Select
+                id="courtbook-preview-role"
+                wrapperClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
+                className="h-11"
+                value={selectedPreviewRole}
+                disabled={previewLoading}
+                onChange={event => setPreviewSelection(event.target.value as PreviewRole)}
+              >
+                {Object.entries(previewRoles).map(([value, role]) => (
+                  <option key={value} value={value}>{role.label}</option>
+                ))}
+              </Select>
+              <Button type="submit" disabled={previewLoading} className="h-11 shrink-0 transition-[background-color,transform] duration-150 motion-safe:active:scale-[0.97]">
+                {previewLoading ? "กำลังเตรียม…" : selectedPreviewRole === "player" && !previewRole ? "ทดลองจอง" : "เปิดบทบาทนี้"}
+              </Button>
+            </form>
+            <span className="sr-only" role="status">{previewLoading ? "กำลังเปิดโหมดทดลอง" : ""}</span>
+          </div>
+        </section>
+      )}
 
       {/* Role-Aware Mobile Bottom Navigation Bar */}
       <nav
@@ -818,7 +908,7 @@ export function Navbar() {
               )}
             >
               <User className="size-4 shrink-0" />
-              <span className="truncate leading-none">บัญชี</span>
+              <span className="truncate leading-none">{preview && !auth.user ? "ทดลอง" : "บัญชี"}</span>
             </button>
           )}
         </div>

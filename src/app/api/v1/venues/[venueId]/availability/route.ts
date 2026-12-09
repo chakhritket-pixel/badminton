@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionUser } from "@/modules/auth/session";
 import { query } from "@/db";
 import { expireStaleHolds } from "@/modules/booking/booking.service";
 import { getVenueAvailabilityMatrix } from "@/modules/venue/venue.service";
@@ -13,7 +14,7 @@ export async function GET(
     const todayBkk = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const dateStr = req.nextUrl.searchParams.get("date") ?? todayBkk;
 
-    if (process.env.COURTBOOK_PREVIEW === "1") await expireStaleHolds();
+    if (process.env.COURTBOOK_PREVIEW === "1" && await getSessionUser()) await expireStaleHolds();
     const matrix = await getVenueAvailabilityMatrix(venueId, dateStr);
     if (!matrix) {
       return NextResponse.json(
